@@ -1,13 +1,20 @@
 <?php
 require_once '../lib/config.php';
 require_once '../lib/helper.php';
+require_once '../lib/security.php';
 
-$filename = $_GET['filename'];
+$rawFilename = isset($_GET['filename']) ? (string)$_GET['filename'] : '';
+$filename = studioSanitizeFilename($rawFilename, ['jpg', 'jpeg', 'png']);
+if ($config['qr']['append_filename'] && $filename === null) {
+    http_response_code(400);
+    exit('Invalid filename.');
+}
 
+$baseUrl = $config['qr']['url'];
 if ($config['qr']['append_filename']) {
-    $url = $config['qr']['url'] . $filename;
+    $url = $baseUrl . rawurlencode($filename);
 } else {
-    $url = $config['qr']['url'];
+    $url = $baseUrl;
 }
 
 include '../vendor/phpqrcode/lib/full/qrlib.php';
@@ -29,4 +36,6 @@ switch ($config['qr']['ecLevel']) {
         break;
 }
 
-QRcode::png($url, false, $ecLevel, 8);
+header('Content-Type: image/png');
+header('Cache-Control: private, no-store, max-age=0');
+QRcode::png($url, false, $ecLevel, 8, 2);

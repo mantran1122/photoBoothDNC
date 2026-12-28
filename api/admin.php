@@ -3,6 +3,9 @@ header('Content-Type: application/json');
 
 require_once '../lib/config.php';
 require_once '../lib/db.php';
+require_once '../lib/security.php';
+
+studioRequireAdminAuth($config, true);
 
 $LogData = [
     'php' => basename($_SERVER['PHP_SELF']),
@@ -10,7 +13,7 @@ $LogData = [
 
 $data = $_POST;
 
-if (isset($data['type'])) {
+if (isset($data['type']) && count($data) > 1) {
     $newConfig = [];
     $LogData[] = ['config' => 'Saving Photobooth configuration...'];
 

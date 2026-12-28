@@ -1,7 +1,13 @@
 <?php
-
+session_start();
 require_once('lib/config.php');
 require_once('lib/db.php');
+require_once('lib/security.php');
+
+// Privacy-first: if public gallery is disabled, only authenticated admins may browse all customer photos
+if (empty($config['studio']['public_gallery']) && !studioIsAdminAuthenticated($config)) {
+    studioRequireAdminAuth($config, false);
+}
 
 // Check if there is a request for the status of the database
 if (isset($_GET['status'])){

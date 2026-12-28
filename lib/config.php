@@ -3,6 +3,7 @@ define('SERVER_OS', DIRECTORY_SEPARATOR == '\\' || strtolower(substr(PHP_OS, 0, 
 
 require_once __DIR__ . '/arrayDeepMerge.php';
 require_once __DIR__ . '/helper.php';
+require_once __DIR__ . '/security.php';
 
 $default_config_file = __DIR__ . '/../config/config.inc.php';
 $my_config_file = __DIR__ . '/../config/my.config.inc.php';
@@ -76,6 +77,12 @@ $mailTemplates = [
             'text' => 'Hé, ta photo est attachée.',
         ],
     ],
+    'vi' => [
+        'mail' => [
+            'subject' => 'Ảnh photobooth của bạn đã sẵn sàng',
+            'text' => 'Xin chào, ảnh kỷ niệm của bạn được đính kèm trong email này.',
+        ],
+    ],
 ];
 
 require_once $default_config_file;
@@ -95,6 +102,43 @@ $config['dev']['logfile'] = 'error.log';
 
 $config['ui']['github'] = 'PhotoboothProject';
 $config['ui']['branding'] = 'Photobooth';
+
+// Commercial VN Korean Edition defaults (merged with my.config.inc.php)
+$config['studio'] = [
+    'enabled' => true,
+    'brand_subtitle' => 'Tự động chụp · In lấy liền',
+    'logo_path' => '',
+    'accent_color' => '#E86B85',
+    'bg_color' => '#FAF7F2',
+    'card_color' => '#FFFFFF',
+    'text_color' => '#1E1E24',
+    'default_layout' => 'strip-4',
+    'enabled_layouts' => ['strip-2', 'strip-3', 'strip-4', '4x6-2', '4x6-3', '4x6-4', '4x6-6'],
+    'print_footer' => 'Kỷ niệm đẹp mỗi ngày',
+    'printer_name' => '',
+    'printer_dry_run' => true,
+    'paper_preset' => '4x6',
+    'double_strip_print' => true,
+    'max_copies' => 5,
+    'camera_device_id' => '',
+    'kiosk_mode' => true,
+    'allow_retake' => true,
+    'auto_reset_seconds' => 60,
+    'public_gallery' => false,
+    'retention_hours' => 72,
+    'privacy_notice' => 'Ảnh chỉ được lưu cục bộ trên máy chủ cửa hàng và tự động xóa theo thời hạn lưu trữ. Chúng tôi không công khai ảnh khi chưa có sự đồng ý của bạn.',
+    'wifi_password_hint' => '',
+    'pricing' => [
+        'price_strip_2' => 30000,
+        'price_strip_3' => 35000,
+        'price_strip_4' => 40000,
+        'price_4x6_2' => 50000,
+        'price_4x6_3' => 55000,
+        'price_4x6_4' => 60000,
+        'price_4x6_6' => 70000,
+        'extra_print' => 15000,
+    ],
+];
 
 $defaultConfig = $config;
 
@@ -237,7 +281,22 @@ if (empty($config['webserver']['ip'])) {
 }
 
 if (empty($config['qr']['url'])) {
-    $config['qr']['url'] = getPhotoboothUrl() . '/api/download.php?image=';
+    $config['qr']['url'] = studioGetQrBaseUrl($config);
 }
 
 $config['photobooth']['version'] = getPhotoboothVersion();
+
+// Ensure private/frames exists
+$studioFramesDir = $config['foldersAbs']['private'] . DIRECTORY_SEPARATOR . 'frames';
+if (!is_dir($studioFramesDir)) {
+    @mkdir($studioFramesDir, 0755, true);
+}
+$studioBrandDir = $config['foldersAbs']['private'] . DIRECTORY_SEPARATOR . 'branding';
+if (!is_dir($studioBrandDir)) {
+    @mkdir($studioBrandDir, 0755, true);
+}
+
+// Keep security headers active on HTTP responses
+if (PHP_SAPI !== 'cli' && !headers_sent()) {
+    studioSetSecurityHeaders();
+}

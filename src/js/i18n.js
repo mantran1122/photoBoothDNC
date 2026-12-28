@@ -8,12 +8,15 @@ const translator = new Translator({
     debug: config.dev.loglevel > 0
 });
 
-translator.fetch('en').then(() => {
-    translator.translatePageTo();
-});
-
 if (config.ui.language !== 'en') {
-    translator.fetch(config.ui.language).then(() => {
-        translator.translatePageTo(config.ui.language);
+    translator
+        .fetch('en')
+        .then(() => translator.fetch(config.ui.language))
+        .then(() => {
+            translator.translatePageTo(config.ui.language);
+        });
+} else {
+    translator.fetch('en').then(() => {
+        translator.translatePageTo();
     });
 }

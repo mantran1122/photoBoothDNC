@@ -45,7 +45,7 @@ function getPhotoboothIp() {
             $ip = $get_ip;
         }
     } else {
-        $ip = $_SERVER['HTTP_HOST'];
+        $ip = $_SERVER['HTTP_HOST'] ?? '127.0.0.1';
     }
 
     return $ip;

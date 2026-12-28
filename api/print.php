@@ -1,5 +1,5 @@
 <?php
-header('Content-Type: application/json');
+header('Content-Type: application/json; charset=utf-8');
 
 require_once '../lib/config.php';
 require_once '../lib/db.php';
@@ -7,211 +7,98 @@ require_once '../lib/resize.php';
 require_once '../lib/applyFrame.php';
 require_once '../lib/applyText.php';
 require_once '../lib/log.php';
+require_once '../lib/security.php';
+require_once '../lib/printer.php';
+require_once '../lib/studio_layouts.php';
+require_once '../lib/studio_db.php';
 
 function applyQR($sourceResource, $qrPath, $x, $y) {
     $qr = imagecreatefrompng($qrPath);
     imagecopy($sourceResource, $qr, $x, $y, 0, 0, imagesx($qr), imagesy($qr));
+    imagedestroy($qr);
     return $sourceResource;
 }
 
-if (empty($_GET['filename'])) {
-    $errormsg = basename($_SERVER['PHP_SELF']) . ': No file provided!';
-    logErrorAndDie($errormsg);
+$rawFilename = $_GET['filename'] ?? ($_POST['filename'] ?? '');
+$filename = studioSanitizeFilename((string)$rawFilename, ['jpg', 'jpeg']);
+if ($filename === null) {
+    studioSafeJson(['status' => 'error', 'error' => 'Tên tệp ảnh không hợp lệ.'], 400);
 }
 
-$filename = $_GET['filename'];
-$filename_source = $config['foldersAbs']['images'] . DIRECTORY_SEPARATOR . $filename;
-$filename_print = $config['foldersAbs']['print'] . DIRECTORY_SEPARATOR . $filename;
-$filename_codes = $config['foldersAbs']['qrcodes'] . DIRECTORY_SEPARATOR . $filename;
+$copies = isset($_REQUEST['copies']) ? max(1, min(10, (int)$_REQUEST['copies'])) : 1;
+$filename_source = studioResolveSafePath($config['foldersAbs']['images'], $filename, ['jpg', 'jpeg']);
+$filename_print = studioResolveSafePath($config['foldersAbs']['print'], $filename, ['jpg', 'jpeg']);
+$filename_codes = studioResolveSafePath($config['foldersAbs']['qrcodes'], $filename, ['jpg', 'jpeg', 'png']);
 $quality = 100;
-$status = false;
 
-// exit with error if file does not exist
-if (!file_exists($filename_source)) {
-    $errormsg = "File $filename not found";
-    logErrorAndDie($errormsg);
+if ($filename_source === null || !file_exists($filename_source)) {
+    studioSafeJson(['status' => 'error', 'error' => "Không tìm thấy tệp ảnh: {$filename}"], 404);
 }
 
-// Only jpg/jpeg are supported
-$imginfo = getimagesize($filename_source);
-$mimetype = $imginfo['mime'];
-if ($mimetype != 'image/jpg' && $mimetype != 'image/jpeg') {
-    $errormsg = basename($_SERVER['PHP_SELF']) . ': The source file type ' . $mimetype . ' is not supported';
-    logErrorAndDie($errormsg);
+$imginfo = @getimagesize($filename_source);
+$mimetype = $imginfo['mime'] ?? '';
+if ($mimetype !== 'image/jpg' && $mimetype !== 'image/jpeg') {
+    studioSafeJson(['status' => 'error', 'error' => 'Chỉ hỗ trợ tệp JPEG để in.'], 400);
 }
 
-// text on print variables
-$fontpath = $config['textonprint']['font'];
-$fontcolor = $config['textonprint']['font_color'];
-$fontsize = $config['textonprint']['font_size'];
-$fontlocx = $config['textonprint']['locationx'];
-$fontlocy = $config['textonprint']['locationy'];
-$linespacing = $config['textonprint']['linespace'];
-$fontrot = $config['textonprint']['rotation'];
-$line1text = $config['textonprint']['line1'];
-$line2text = $config['textonprint']['line2'];
-$line3text = $config['textonprint']['line3'];
-
+// Create print-ready image if missing
 if (!file_exists($filename_print)) {
-    // rotate image if needed
     list($width, $height) = getimagesize($filename_source);
-    if ($width > $height || $config['print']['no_rotate'] === true) {
-        $image = imagecreatefromjpeg($filename_source);
-        imagejpeg($image, $filename_print, $quality);
-        imagedestroy($image);
-        $rotateQr = false;
+    $isStrip2x6 = ($height >= $width * 2.5);
+    $doubleStrip = !empty($config['studio']['double_strip_print']);
+
+    if ($isStrip2x6 && $doubleStrip && ($config['studio']['paper_preset'] ?? '4x6') === '4x6') {
+        studioCreateDoubleStripPrintSheet($filename_source, $filename_print, $config['collage']['background_color'] ?? '#FFFFFF');
     } else {
         $image = imagecreatefromjpeg($filename_source);
-        $resultRotated = imagerotate($image, 90, 0);
-        imagejpeg($resultRotated, $filename_print, $quality);
-        imagedestroy($image);
-        $rotateQr = true;
-        // re-define width & height after rotation
-        list($width, $height) = getimagesize($filename_print);
-    }
-
-    $source = imagecreatefromjpeg($filename_print);
-
-    if ($config['print']['qrcode'] && file_exists('../vendor/phpqrcode/lib/full/qrlib.php')) {
-        // create qr code
-        if (!file_exists($filename_codes)) {
-            if ($config['qr']['append_filename']) {
-                $url = $config['qr']['url'] . $filename;
-            } else {
-                $url = $config['qr']['url'];
-            }
-            include '../vendor/phpqrcode/lib/full/qrlib.php';
-            switch ($config['qr']['ecLevel']) {
-                case 'QR_ECLEVEL_L':
-                    $ecLevel = QR_ECLEVEL_L;
-                    break;
-                case 'QR_ECLEVEL_M':
-                    $ecLevel = QR_ECLEVEL_M;
-                    break;
-                case 'QR_ECLEVEL_Q':
-                    $ecLevel = QR_ECLEVEL_Q;
-                    break;
-                case 'QR_ECLEVEL_H':
-                    $ecLevel = QR_ECLEVEL_H;
-                    break;
-                default:
-                    $ecLevel = QR_ECLEVEL_M;
-                    break;
-            }
-            QRcode::png($url, $filename_codes, $ecLevel, $config['print']['qrSize'], $config['print']['qrMargin']);
-            if ($rotateQr) {
-                $image = imagecreatefrompng($filename_codes);
-                $resultRotated = imagerotate($image, 90, 0);
-                imagepng($resultRotated, $filename_codes, 0);
-                imagedestroy($image);
-            }
-            if ($config['print']['qrBgColor'] != '#ffffff') {
-                $tocolor = imagecreatefrompng($filename_codes);
-                $qrwidth = imagesx($tocolor);
-                $qrheight = imagesy($tocolor);
-                list($r, $g, $b) = sscanf($config['print']['qrBgColor'], '#%02x%02x%02x');
-                $selected = imagecolorallocate($tocolor, $r, $g, $b);
-
-                for ($xpos = 0; $xpos < $qrwidth; $xpos++) {
-                    for ($ypos = 0; $ypos < $qrheight; $ypos++) {
-                        $currentcolor = imagecolorat($tocolor, $xpos, $ypos);
-                        $parts = imagecolorsforindex($tocolor, $currentcolor);
-
-                        if ($parts['red'] == 255 && $parts['green'] == 255 && $parts['blue'] == 255) {
-                            imagesetpixel($tocolor, $xpos, $ypos, $selected);
-                        }
-                    }
-                }
-                imagepng($tocolor, $filename_codes, 0);
-            }
-        }
-
-        if ($config['print']['print_frame'] && testFile($config['print']['frame'])) {
-            $source = applyFrame($source, $config['print']['frame']);
-        }
-
-        list($qrWidth, $qrHeight) = getimagesize($filename_codes);
-
-        if (is_numeric($config['print']['qrOffset'])) {
-            $offset = $config['print']['qrOffset'];
+        if ($width > $height || !empty($config['print']['no_rotate']) || $isStrip2x6) {
+            imagejpeg($image, $filename_print, $quality);
+            imagedestroy($image);
+            $rotateQr = false;
         } else {
-            $offset = 10;
+            $resultRotated = imagerotate($image, 90, 0);
+            imagejpeg($resultRotated, $filename_print, $quality);
+            imagedestroy($image);
+            imagedestroy($resultRotated);
+            $rotateQr = true;
         }
 
-        switch ($config['print']['qrPosition']) {
-            case 'topLeft':
-                $x = $offset;
-                $y = $offset;
-                break;
-            case 'top':
-                $x = ($width - $qrWidth) / 2;
-                $y = $offset;
-                break;
-            case 'topRight':
-                $x = $width - ($qrWidth + $offset);
-                $y = $offset;
-                break;
-            case 'right':
-                $x = $width - $qrWidth - $offset;
-                $y = ($height - $qrHeight) / 2;
-                break;
-            case 'bottomRight':
-                $x = $width - ($qrWidth + $offset);
-                $y = $height - ($qrHeight + $offset);
-                break;
-            case 'bottom':
-                $x = ($width - $qrWidth) / 2;
-                $y = $height - $qrHeight - $offset;
-                break;
-            case 'bottomLeft':
-                $x = $offset;
-                $y = $height - ($qrHeight + $offset);
-                break;
-            case 'left':
-                $x = $offset;
-                $y = ($height - $qrHeight) / 2;
-                break;
-            default:
-                $x = $width - ($qrWidth + $offset);
-                $y = $height - ($qrHeight + $offset);
-                break;
-        }
-        $source = applyQR($source, $filename_codes, $x, $y);
-    } else {
-        if ($config['print']['print_frame'] && testFile($config['print']['frame'])) {
-            $source = applyFrame($source, $config['print']['frame']);
+        if (!empty($config['print']['qrcode']) && file_exists('../vendor/phpqrcode/lib/full/qrlib.php')) {
+            $source = imagecreatefromjpeg($filename_print);
+            list($pw, $ph) = getimagesize($filename_print);
+            if (!file_exists($filename_codes)) {
+                $url = $config['qr']['append_filename'] ? ($config['qr']['url'] . rawurlencode($filename)) : $config['qr']['url'];
+                include '../vendor/phpqrcode/lib/full/qrlib.php';
+                QRcode::png($url, $filename_codes, QR_ECLEVEL_M, (int)$config['print']['qrSize'], (int)$config['print']['qrMargin']);
+            }
+            if (file_exists($filename_codes)) {
+                list($qw, $qh) = getimagesize($filename_codes);
+                $offset = is_numeric($config['print']['qrOffset']) ? (int)$config['print']['qrOffset'] : 16;
+                $source = applyQR($source, $filename_codes, $pw - $qw - $offset, $ph - $qh - $offset);
+                imagejpeg($source, $filename_print, $quality);
+            }
+            imagedestroy($source);
         }
     }
-
-    if ($config['textonprint']['enabled'] && testFile($config['textonprint']['font'])) {
-        $source = applyText($source, $fontsize, $fontrot, $fontlocx, $fontlocy, $fontcolor, $fontpath, $line1text, $line2text, $line3text, $linespacing);
-    }
-
-    if ($config['print']['crop']) {
-        $crop_width = $config['print']['crop_width'];
-        $crop_height = $config['print']['crop_height'];
-        $source = resizeCropImage($crop_width, $crop_height, $source);
-    }
-
-    imagejpeg($source, $filename_print, $quality);
-    imagedestroy($source);
 }
 
-// print image
-$cmd = sprintf($config['print']['cmd'], $filename_print);
-$cmd .= ' 2>&1'; //Redirect stderr to stdout, otherwise error messages get lost.
+$result = studioExecutePrint($filename_print, $config, $copies);
+if ($result['ok']) {
+    studioMarkPrinted($config, $filename, $copies);
+    studioLogEvent($config, 'print', "In {$copies} bản: {$filename} (" . ($result['printer'] ?? '') . ')', 'info', $result);
+} else {
+    studioLogEvent($config, 'print', "Lỗi in {$filename}: " . ($result['message'] ?? ''), 'error', $result);
+}
 
-exec($cmd, $output, $returnValue);
-
-$LogData = [
-    'status' => 'ok',
-    'msg' => $cmd,
-    'returnValue' => $returnValue,
-    'output' => $output,
+$resp = [
+    'status' => $result['ok'] ? 'ok' : 'error',
+    'ok' => $result['ok'],
+    'dry_run' => !empty($result['dry_run']),
+    'code' => $result['code'] ?? ($result['ok'] ? 'OK' : 'ERROR'),
+    'msg' => $result['message'] ?? '',
+    'printer' => $result['printer'] ?? '',
+    'copies' => $copies,
+    'output' => $result['output'] ?? [],
     'php' => basename($_SERVER['PHP_SELF']),
 ];
-$LogString = json_encode($LogData);
-if ($config['dev']['loglevel'] > 1) {
-    logError($LogData);
-}
-die($LogString);
+echo json_encode($resp, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

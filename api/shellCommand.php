@@ -1,65 +1,62 @@
 <?php
-header('Content-Type: application/json');
+header('Content-Type: application/json; charset=utf-8');
 
 require_once '../lib/config.php';
+require_once '../lib/log.php';
+require_once '../lib/security.php';
 
-$mode = $_POST['mode'];
+$mode = (string)($_POST['mode'] ?? '');
+
+if (in_array($mode, ['reboot', 'shutdown'], true)) {
+    studioRequireAdminAuth($config, true);
+}
+
+$safeFile = isset($_POST['filename']) ? (studioSanitizeFilename((string)$_POST['filename'], ['jpg', 'jpeg', 'png']) ?? '') : '';
 
 switch ($mode) {
     case 'pre-command':
-        $cmd = sprintf($config['pre_photo']['cmd']);
+        $rawCmd = trim((string)($config['pre_photo']['cmd'] ?? ''));
+        if ($rawCmd === '') {
+            studioSafeJson(['success' => true, 'skipped' => true]);
+        }
+        $cmd = $rawCmd;
         break;
     case 'post-command':
-        $cmd = sprintf($config['post_photo']['cmd'], $_POST['filename']);
+        $rawCmd = trim((string)($config['post_photo']['cmd'] ?? ''));
+        if ($rawCmd === '') {
+            studioSafeJson(['success' => true, 'skipped' => true]);
+        }
+        $cmd = strpos($rawCmd, '%s') !== false ? sprintf($rawCmd, escapeshellarg($safeFile)) : $rawCmd;
         break;
     case 'reboot':
-        $cmd = 'sudo ' . sprintf($config['reboot']['cmd']);
+        $rawCmd = trim((string)($config['reboot']['cmd'] ?? ''));
+        if ($rawCmd === '') {
+            studioSafeJson(['success' => false, 'error' => 'Lệnh khởi động lại chưa được cấu hình.'], 400);
+        }
+        $cmd = (defined('SERVER_OS') && SERVER_OS === 'windows') ? $rawCmd : ('sudo ' . $rawCmd);
         break;
     case 'shutdown':
-        $cmd = 'sudo ' . sprintf($config['shutdown']['cmd']);
+        $rawCmd = trim((string)($config['shutdown']['cmd'] ?? ''));
+        if ($rawCmd === '') {
+            studioSafeJson(['success' => false, 'error' => 'Lệnh tắt máy chưa được cấu hình.'], 400);
+        }
+        $cmd = (defined('SERVER_OS') && SERVER_OS === 'windows') ? $rawCmd : ('sudo ' . $rawCmd);
         break;
     default:
-        $cmd = 'echo "Error for mode ' . $mode . ' - command not defined in configuration"';
-        break;
+        studioSafeJson(['success' => false, 'error' => 'Chế độ lệnh không hợp lệ.'], 400);
 }
 
-$success = exec($cmd, $output, $retval);
+$output = [];
+$retval = 0;
+@exec($cmd . ' 2>&1', $output, $retval);
 
-if (isset($success)) {
-    switch ($retval) {
-        case 127:
-            $output = 'Command not found';
-            $success = false;
-            break;
-        case 0:
-            $success = true;
-            break;
-        default:
-            $success = 'unknown';
-            break;
-    }
-
-    $LogData = [
-        'success' => $success,
-        'output' => $output,
-        'retval' => $retval,
-        'command' => $cmd,
-        'php' => basename($_SERVER['PHP_SELF']),
-    ];
-    $LogString = json_encode($LogData);
-    if ($config['dev']['loglevel'] > 1) {
-        logError($LogData);
-    }
-    echo $LogString;
-} else {
-    $LogData = [
-        'success' => 'false',
-        'command' => $cmd,
-        'php' => basename($_SERVER['PHP_SELF']),
-    ];
-    $LogString = json_encode($LogData);
-    if ($config['dev']['loglevel'] > 0) {
-        logError($LogData);
-    }
-    echo $LogString;
+$LogData = [
+    'success' => ($retval === 0),
+    'output' => $output,
+    'retval' => $retval,
+    'php' => basename($_SERVER['PHP_SELF']),
+];
+if ($config['dev']['loglevel'] > 1) {
+    logError($LogData);
 }
+studioSafeJson($LogData);

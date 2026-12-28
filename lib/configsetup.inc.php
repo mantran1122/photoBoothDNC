@@ -81,6 +81,7 @@ $configsetup = [
                 'en' => 'EN',
                 'fr' => 'FR',
                 'it' => 'IT',
+                'vi' => 'Tiếng Việt',
             ],
             'value' => $config['ui']['language'],
         ],
@@ -1926,6 +1927,7 @@ $configsetup = [
             'name' => 'ui[style]',
             'placeholder' => $defaultConfig['ui']['style'],
             'options' => [
+                'korean' => 'Korean Minimal (VN)',
                 'classic' => 'classic',
                 'classic_rounded' => 'classic rounded',
                 'modern' => 'modern',
@@ -1940,6 +1942,7 @@ $configsetup = [
             'name' => 'ui[button]',
             'placeholder' => $defaultConfig['ui']['button'],
             'options' => [
+                'korean' => 'Korean Minimal (VN)',
                 'classic' => 'classic',
                 'classic_rounded' => 'classic rounded',
                 'modern' => 'modern',

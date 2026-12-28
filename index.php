@@ -14,6 +14,21 @@ if ($config['live_keying']['enabled']) {
     exit();
 }
 
+// Route modern Korean Minimalist Vietnamese Kiosk UI when selected
+if (($config['ui']['style'] ?? '') === 'korean') {
+    if (
+        !$config['login']['enabled'] ||
+        (!$config['protect']['localhost_index'] && studioIsLocalhost()) ||
+        (isset($_SESSION['auth']) && $_SESSION['auth'] === true) ||
+        !$config['protect']['index']
+    ) {
+        include __DIR__ . '/template/korean.template.php';
+        exit();
+    }
+    header('location: ' . $config['protect']['index_redirect']);
+    exit();
+}
+
 // Login / Authentication check
 if (
     !$config['login']['enabled'] ||

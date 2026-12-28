@@ -6,33 +6,35 @@ function applyFrame($sourceResource, $framePath) {
         $pic_width = imagesx($img);
         $pic_height = imagesy($img);
 
-        $frame = imagecreatefrompng($framePath);
-        $frame = resizePngImage($frame, $pic_width, $pic_height);
+        if (!file_exists($framePath)) {
+            return $sourceResource;
+        }
+
+        $frame = @imagecreatefrompng($framePath);
         if (!$frame) {
-            throw new Exception('Cannot resize Frame.');
-        }
-        $frame_width = imagesx($frame);
-        $frame_height = imagesy($frame);
-
-        $dst_x = 0;
-        $dst_y = 0;
-
-        if ($pic_height == $frame_height) {
-            $dst_x = intval(($pic_width - $frame_width) / 2);
-        } else {
-            $dst_y = intval(($pic_height - $frame_height) / 2);
+            throw new Exception('Cannot load PNG frame.');
         }
 
-        if (!imagecopy($img, $frame, $dst_x, $dst_y, 0, 0, $frame_width, $frame_height)) {
+        imagesavealpha($frame, true);
+        imagealphablending($frame, false);
+        imagealphablending($img, true);
+
+        $resized = imagecreatetruecolor($pic_width, $pic_height);
+        imagealphablending($resized, false);
+        imagesavealpha($resized, true);
+        $trans = imagecolorallocatealpha($resized, 0, 0, 0, 127);
+        imagefill($resized, 0, 0, $trans);
+        imagecopyresampled($resized, $frame, 0, 0, 0, 0, $pic_width, $pic_height, imagesx($frame), imagesy($frame));
+        imagedestroy($frame);
+
+        if (!imagecopy($img, $resized, 0, 0, 0, 0, $pic_width, $pic_height)) {
+            imagedestroy($resized);
             throw new Exception('Error applying frame to image.');
         }
+        imagedestroy($resized);
     } catch (Exception $e) {
-        // Clear cache
-        imagedestroy($img);
-        // Return unmodified resource
         return $sourceResource;
     }
 
-    // Return resource with text applied
     return $img;
 }

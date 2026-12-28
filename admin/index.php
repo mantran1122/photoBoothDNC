@@ -122,6 +122,7 @@ $uiShape = 'shape--' . $config['ui']['style'];
                 echo '<div class="adminsidebar" id="adminsidebar">';
                 html_src_indent(++$indent);
                 echo '<ul class="adminnavlist" id="navlist">';
+                echo '<li><a class="adminnavlistelement ' . $btnShape . ' noborder" href="studio.php" style="background:#E86B85;color:#fff;margin-bottom:8px;"><div><span>★ Quản trị Studio (VN)</span></div></a></li>';
 
                 html_src_indent(++$indent);
         
