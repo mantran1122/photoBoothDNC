@@ -95,7 +95,7 @@ $ver = urlencode($config['photobooth']['version'] ?? '4.5.1');
                                 <span>BẮT ĐẦU CHỤP</span>
                                 <i class="fa fa-arrow-right"></i>
                             </button>
-                            <div class="k-price-hint" id="heroPriceHint">Từ 30.000₫ / lượt</div>
+                            <div class="k-price-hint" id="heroPriceHint">Miễn phí · Chụp &amp; in lấy liền</div>
                         </div>
 
                         <p class="k-privacy-line" id="heroPrivacyLine">
@@ -135,8 +135,8 @@ $ver = urlencode($config['photobooth']['version'] ?? '4.5.1');
                         <p class="k-stage-desc">Chạm vào mẫu yêu thích để bắt đầu phiên chụp của bạn</p>
                     </div>
                     <div class="k-total-pill">
-                        <span>Tổng cộng</span>
-                        <strong id="setupTotalPrice">40.000₫</strong>
+                        <span>Chi phí</span>
+                        <strong id="setupTotalPrice">Miễn phí</strong>
                     </div>
                 </div>
 
@@ -169,7 +169,7 @@ $ver = urlencode($config['photobooth']['version'] ?? '4.5.1');
                         <div class="k-copies-row">
                             <div>
                                 <div class="k-copies-label">Số bản in</div>
-                                <div class="k-copies-sub" id="copiesPriceHint">+15.000₫ / bản thêm</div>
+                                <div class="k-copies-sub" id="copiesPriceHint">Chọn số bản muốn in</div>
                             </div>
                             <div class="k-stepper">
                                 <button type="button" class="k-step-btn" id="btnCopiesMinus" aria-label="Giảm số bản">−</button>
@@ -319,7 +319,7 @@ $ver = urlencode($config['photobooth']['version'] ?? '4.5.1');
                         <div class="k-result-actions">
                             <button type="button" class="k-btn k-btn--primary k-btn--lg" id="btnPrintNow">
                                 <i class="fa fa-print"></i>
-                                <span>In ảnh (<span id="resultCopiesLabel">1</span> bản)</span>
+                                <span id="btnPrintLabel">In ảnh (<span id="resultCopiesLabel">1</span> bản)</span>
                             </button>
                             <button type="button" class="k-btn k-btn--secondary k-btn--lg" id="btnShowQr">
                                 <i class="fa fa-qrcode"></i>

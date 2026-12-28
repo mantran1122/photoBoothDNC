@@ -110,9 +110,10 @@ function studioRecordSession(array $config, array $data): void {
     $layoutType = $layoutInfo ? $layoutInfo['category'] : ($data['layout_type'] ?? 'single');
     $shotCount = $layoutInfo ? $layoutInfo['shots'] : (int)($data['shot_count'] ?? 1);
     $copies = max(1, (int)($data['copies'] ?? 1));
-    $unitPrice = isset($data['unit_price']) ? (int)$data['unit_price'] : studioGetLayoutPrice($config, $layoutCode);
-    $extraPrintPrice = max(0, (int)($config['studio']['pricing']['extra_print'] ?? 15000));
-    $totalPrice = $unitPrice + max(0, $copies - 1) * $extraPrintPrice;
+    $freeMode = !empty($config['studio']['free_mode']);
+    $unitPrice = $freeMode ? 0 : (isset($data['unit_price']) ? (int)$data['unit_price'] : studioGetLayoutPrice($config, $layoutCode));
+    $extraPrintPrice = $freeMode ? 0 : max(0, (int)($config['studio']['pricing']['extra_print'] ?? 0));
+    $totalPrice = $freeMode ? 0 : ($unitPrice + max(0, $copies - 1) * $extraPrintPrice);
 
     $retentionHours = (int)($config['studio']['retention_hours'] ?? 72);
     $expiresAt = $retentionHours > 0 ? date('Y-m-d H:i:s', time() + $retentionHours * 3600) : null;

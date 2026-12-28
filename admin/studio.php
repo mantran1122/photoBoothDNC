@@ -314,6 +314,10 @@ $ver = urlencode($config['photobooth']['version'] ?? '4.5.1');
             <div class="adm-grid-2">
                 <div class="adm-card">
                     <h3>Cấu hình giá dịch vụ (VNĐ)</h3>
+                    <label class="adm-check" style="margin-bottom:14px;font-weight:600;color:var(--accent)">
+                        <input type="checkbox" id="pFreeMode" />
+                        <span>Chế độ miễn phí (không tính tiền khách hàng)</span>
+                    </label>
                     <div class="adm-form-grid">
                         <label class="adm-field"><span>Strip 2 ảnh (2×6")</span><input type="number" id="pStrip2" step="1000" min="0" /></label>
                         <label class="adm-field"><span>Strip 3 ảnh (2×6")</span><input type="number" id="pStrip3" step="1000" min="0" /></label>

@@ -103,6 +103,9 @@ function studioExecutePrint(string $imagePath, array $config, int $copies = 1): 
     $printerName = trim((string)($config['studio']['printer_name'] ?? ''));
     $customCmd = trim((string)($config['print']['cmd'] ?? ''));
     $dryRun = !empty($config['studio']['printer_dry_run']);
+    $paperPreset = in_array($config['studio']['paper_preset'] ?? '4x6', ['2x6', '4x6', 'A4'], true)
+        ? $config['studio']['paper_preset']
+        : '4x6';
 
     if ($dryRun) {
         return [
@@ -132,6 +135,7 @@ function studioExecutePrint(string $imagePath, array $config, int $copies = 1): 
                     . ' -ImagePath ' . escapeshellarg($imagePath)
                     . ' -PrinterName ' . escapeshellarg($printerName)
                     . ' -Copies ' . (int)$copies
+                    . ' -PaperPreset ' . escapeshellarg($paperPreset)
                     . ' 2>&1';
                 $output = [];
                 $ret = 0;

@@ -43,10 +43,11 @@ switch ($action) {
         $allLayouts = studioGetLayouts();
         $enabledCodes = $config['studio']['enabled_layouts'] ?? array_keys($allLayouts);
         $layouts = [];
+        $freeMode = !empty($config['studio']['free_mode']);
         foreach ($allLayouts as $code => $l) {
             if (in_array($code, $enabledCodes, true)) {
-                $l['price'] = studioGetLayoutPrice($config, $code);
-                $l['price_formatted'] = studioFormatVnd($l['price']);
+                $l['price'] = $freeMode ? 0 : studioGetLayoutPrice($config, $code);
+                $l['price_formatted'] = ($freeMode || $l['price'] === 0) ? 'Miễn phí' : studioFormatVnd($l['price']);
                 $layouts[] = $l;
             }
         }
@@ -80,7 +81,8 @@ switch ($action) {
                 'auto_print' => !empty($config['print']['auto']),
                 'auto_print_delay' => (int)($config['print']['auto_delay'] ?? 1000),
                 'max_copies' => max(1, (int)($config['studio']['max_copies'] ?? 5)),
-                'extra_print_price' => (int)($config['studio']['pricing']['extra_print'] ?? 15000),
+                'free_mode' => !empty($config['studio']['free_mode']),
+                'extra_print_price' => !empty($config['studio']['free_mode']) ? 0 : (int)($config['studio']['pricing']['extra_print'] ?? 0),
                 'kiosk_mode' => !empty($config['studio']['kiosk_mode']),
                 'auto_reset_seconds' => max(15, (int)($config['studio']['auto_reset_seconds'] ?? 60)),
                 'public_gallery' => !empty($config['studio']['public_gallery']),
@@ -244,7 +246,7 @@ switch ($action) {
             'filter' => $filter,
             'frame' => $framePath ? basename($framePath) : '',
             'copies' => $copies,
-            'total_price' => studioGetLayoutPrice($config, $layoutCode) + max(0, $copies - 1) * (int)($config['studio']['pricing']['extra_print'] ?? 15000),
+            'total_price' => !empty($config['studio']['free_mode']) ? 0 : (studioGetLayoutPrice($config, $layoutCode) + max(0, $copies - 1) * (int)($config['studio']['pricing']['extra_print'] ?? 0)),
         ]);
         break;
 
@@ -495,6 +497,7 @@ switch ($action) {
         }
         if (isset($payload['pricing']) && is_array($payload['pricing'])) {
             $p = $payload['pricing'];
+            $overrides['studio']['free_mode'] = !empty($p['free_mode']);
             foreach (['price_strip_2', 'price_strip_3', 'price_strip_4', 'price_4x6_2', 'price_4x6_3', 'price_4x6_4', 'price_4x6_6', 'extra_print'] as $pk) {
                 if (isset($p[$pk])) {
                     $overrides['studio']['pricing'][$pk] = max(0, (int)$p[$pk]);
@@ -651,6 +654,7 @@ switch ($action) {
                     'disabled_filters' => $config['filters']['disabled'] ?? [],
                 ],
                 'pricing' => array_merge($config['studio']['pricing'] ?? [], [
+                    'free_mode' => !empty($config['studio']['free_mode']),
                     'retention_hours' => (int)($config['studio']['retention_hours'] ?? 72),
                     'privacy_notice' => $config['studio']['privacy_notice'] ?? '',
                     'public_gallery' => !empty($config['studio']['public_gallery']),
