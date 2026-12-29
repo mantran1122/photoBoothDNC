@@ -55,7 +55,7 @@
   "dependencies": {
     "@andreasremdt/simple-translator": "^2.0.4",
     "font-awesome": "^4.7.0",
-    "github-markdown-css": "^5.6.1",
+    "github-markdown-css": "^5.9.0",
     "gulp": "^4.0.2",
     "gulp-dart-sass": "^1.1.0",
     "jquery": "^3.7.1",
