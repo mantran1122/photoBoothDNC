@@ -68,7 +68,7 @@
     "sass": "^1.78.0",
     "selectize": "^0.12.6",
     "socket.io": "^4.7.5",
-    "socket.io-client": "^4.7.5",
+    "socket.io-client": "^4.8.4",
     "waypoints": "^4.0.1",
     "whatwg-fetch": "^3.6.20"
   },
