@@ -1,6 +1,7 @@
 <?php
 require_once '../lib/config.php';
 require_once '../lib/security.php';
+studioSetSecurityHeaders();
 
 if (empty($config['download']['enabled'])) {
     http_response_code(403);

@@ -44,23 +44,18 @@ function studioSanitizeFilename(?string $name, array $allowedExts = ['jpg', 'jpe
     if ($name === null || $name === '') {
         return null;
     }
-    // Reject null bytes and directory traversal
-    if (strpos($name, "\0") !== false) {
+    // Reject null bytes, directory separators, and traversal sequences outright
+    if (strpos($name, "\0") !== false || strpos($name, '/') !== false || strpos($name, '\\') !== false) {
         return null;
     }
-    $clean = basename(str_replace('\\', '/', $name));
-    if ($clean !== $name && strpos($name, '/') === false && strpos($name, '\\') === false) {
-        // Unexpected mismatch
+    if ($name === '.' || $name === '..' || strpos($name, '..') !== false) {
         return null;
     }
     $extPattern = implode('|', array_map('preg_quote', $allowedExts));
-    if (!preg_match('/^[a-zA-Z0-9._-]+\.(' . $extPattern . ')$/i', $clean)) {
+    if (!preg_match('/^[a-zA-Z0-9._-]+\.(' . $extPattern . ')$/i', $name)) {
         return null;
     }
-    if ($clean === '.' || $clean === '..' || strpos($clean, '..') !== false) {
-        return null;
-    }
-    return $clean;
+    return $name;
 }
 
 function studioResolveSafePath(string $baseDir, ?string $filename, array $allowedExts = ['jpg', 'jpeg', 'png']): ?string {
@@ -184,7 +179,48 @@ function studioCanUseGalleryPublic(array $config): bool {
 }
 
 function studioSetSecurityHeaders(): void {
+    if (headers_sent()) {
+        return;
+    }
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: SAMEORIGIN');
     header('Referrer-Policy: same-origin');
+}
+
+function studioMaybeAutoPurge(array $config, callable $purgeFn): void {
+    $retentionHours = (int)($config['studio']['retention_hours'] ?? 72);
+    if ($retentionHours <= 0) {
+        return;
+    }
+    $dataDir = $config['foldersAbs']['data'] ?? (__DIR__ . '/../data');
+    if (!is_dir($dataDir)) {
+        return;
+    }
+    $stampFile = $dataDir . DIRECTORY_SEPARATOR . '.last_purge';
+    $lastRun = is_file($stampFile) ? (int)@filemtime($stampFile) : 0;
+    // Run at most once per hour to avoid disk overhead on every kiosk load
+    if ((time() - $lastRun) < 3600) {
+        return;
+    }
+    @touch($stampFile);
+    $purgeFn($config, false);
+}
+
+function studioCleanupSessionTmp(array $config, string $sessionId): int {
+    $cleanId = preg_replace('/[^a-zA-Z0-9_-]/', '', $sessionId);
+    if ($cleanId === '' || strlen($cleanId) < 4) {
+        return 0;
+    }
+    $tmpDir = $config['foldersAbs']['tmp'] ?? '';
+    if ($tmpDir === '' || !is_dir($tmpDir)) {
+        return 0;
+    }
+    $files = glob($tmpDir . DIRECTORY_SEPARATOR . 'ses_' . $cleanId . '_*.jpg') ?: [];
+    $deleted = 0;
+    foreach ($files as $f) {
+        if (is_file($f) && @unlink($f)) {
+            $deleted++;
+        }
+    }
+    return $deleted;
 }

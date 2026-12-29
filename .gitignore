@@ -2,6 +2,7 @@ archives/
 bower_components/
 config/*
 !config/config.inc.php
+!config/sample.my.config.inc.php
 data/
 digicamcontrol/
 HEAD
@@ -9,10 +10,16 @@ manual/faq.*
 node_modules/
 private/*
 !private/README.md
+!private/frames/
+!private/frames/*.png
 resources/css/*
 !resources/css/README.md
+!resources/css/korean_studio.css
+!resources/css/korean_admin_studio.css
 resources/js/*
 !resources/js/README.md
+!resources/js/korean_studio.js
+!resources/js/korean_admin_studio.js
 resources/revisions.json
 src/sass/custom_chromakeying.css
 src/sass/custom_live_chromakeying.css

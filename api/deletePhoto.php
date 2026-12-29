@@ -5,6 +5,7 @@ require_once '../lib/db.php';
 require_once '../lib/config.php';
 require_once '../lib/log.php';
 require_once '../lib/security.php';
+studioSetSecurityHeaders();
 require_once '../lib/studio_db.php';
 
 if (session_status() !== PHP_SESSION_ACTIVE) {

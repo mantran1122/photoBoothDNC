@@ -2,6 +2,9 @@
 session_start();
 
 require_once('../lib/config.php');
+if (function_exists('studioSetSecurityHeaders')) {
+    studioSetSecurityHeaders();
+}
 
 // LOGIN
 $username = $config['login']['username'];
@@ -9,7 +12,7 @@ $hashed_password = $config['login']['password'];
 $error = false;
 
 if (isset($_POST['submit'])) {
-    if (isset($_POST['username']) && $_POST['username'] == $username && isset($_POST['password']) && password_verify($_POST["password"], $hashed_password)) {
+    if (isset($_POST['username']) && hash_equals((string)$username, (string)$_POST['username']) && isset($_POST['password']) && !empty($hashed_password) && password_verify($_POST["password"], $hashed_password)) {
         //IF USERNAME AND PASSWORD ARE CORRECT SET THE LOG-IN SESSION
         session_regenerate_id(true);
         $_SESSION['auth'] = true;

@@ -3,6 +3,9 @@
  * Modern Korean-style Minimalist Kiosk UI (Vietnamese)
  * Extends PhotoboothProject/photobooth (MIT License preserved).
  */
+if (function_exists('studioSetSecurityHeaders')) {
+    studioSetSecurityHeaders();
+}
 $brandName = htmlspecialchars($config['ui']['branding'] ?? 'SeoulSnap Studio', ENT_QUOTES, 'UTF-8');
 $brandSub = htmlspecialchars($config['studio']['brand_subtitle'] ?? 'Tự động chụp · In lấy liền', ENT_QUOTES, 'UTF-8');
 $accent = htmlspecialchars($config['studio']['accent_color'] ?? '#E86B85', ENT_QUOTES, 'UTF-8');
@@ -11,7 +14,7 @@ $cardColor = htmlspecialchars($config['studio']['card_color'] ?? '#FFFFFF', ENT_
 $textColor = htmlspecialchars($config['studio']['text_color'] ?? '#1E1E24', ENT_QUOTES, 'UTF-8');
 $logoPath = trim((string)($config['studio']['logo_path'] ?? ''));
 $hasLogo = ($logoPath !== '' && is_file(__DIR__ . '/../' . $logoPath));
-$ver = urlencode($config['photobooth']['version'] ?? '4.5.1');
+$ver = urlencode(($config['photobooth']['version'] ?? '4.5.1') . '-vn2');
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -56,6 +59,9 @@ $ver = urlencode($config['photobooth']['version'] ?? '4.5.1');
             <span class="k-status-pill k-status-pill--demo" id="demoBadge" hidden>
                 <i class="fa fa-flask"></i> Chế độ Demo
             </span>
+            <button type="button" class="k-icon-btn" id="btnSoundToggle" title="Bật/tắt âm thanh đếm ngược" aria-label="Âm thanh">
+                <i class="fa fa-volume-up" id="soundIcon"></i>
+            </button>
             <button type="button" class="k-icon-btn" id="btnFullscreen" title="Toàn màn hình Kiosk" aria-label="Toàn màn hình">
                 <i class="fa fa-expand"></i>
             </button>
@@ -255,10 +261,14 @@ $ver = urlencode($config['photobooth']['version'] ?? '4.5.1');
                         <span class="k-shutter-inner"></span>
                     </button>
                     <div class="k-capture-filter-info">
+                        <button type="button" class="k-toggle-pill" id="btnAutoShootToggle" title="Tự động chuyển sang ảnh tiếp theo">
+                            <i class="fa fa-bolt"></i> <span id="autoShootLabel">Tự chụp: Bật</span>
+                        </button>
                         <span class="k-badge-soft" id="activeFilterLabel">Gốc (Tự nhiên)</span>
                         <span class="k-badge-soft" id="activeLayoutLabel">Strip 4 ảnh</span>
                     </div>
                 </div>
+                <div class="k-kbd-hint">Mẹo: Nhấn <strong>Space</strong> để chụp · <strong>R</strong> chụp lại · <strong>Esc</strong> hủy</div>
             </div>
         </section>
 
@@ -309,6 +319,15 @@ $ver = urlencode($config['photobooth']['version'] ?? '4.5.1');
                             <div class="k-frame-strip k-frame-strip--compact" id="resultFrameStrip"></div>
                         </div>
 
+                        <div class="k-panel-card k-copies-inline-card">
+                            <div class="k-copies-label">Số bản muốn in</div>
+                            <div class="k-stepper">
+                                <button type="button" class="k-step-btn" id="btnResultCopiesMinus" aria-label="Giảm số bản">−</button>
+                                <span class="k-step-val" id="resultCopiesVal">1</span>
+                                <button type="button" class="k-step-btn" id="btnResultCopiesPlus" aria-label="Tăng số bản">+</button>
+                            </div>
+                        </div>
+
                         <div class="k-panel-card k-privacy-card">
                             <label class="k-check-label">
                                 <input type="checkbox" id="chkConsentGallery" />
@@ -357,6 +376,9 @@ $ver = urlencode($config['photobooth']['version'] ?? '4.5.1');
             </div>
             <div class="k-qr-wifi" id="qrWifiInfo"></div>
             <div class="k-qr-link-box" id="qrLinkText"></div>
+            <button type="button" class="k-btn k-btn--outline k-copy-btn" id="btnCopyQrLink">
+                <i class="fa fa-copy"></i> <span>Sao chép liên kết tải ảnh</span>
+            </button>
             <p class="k-modal-privacy" id="qrPrivacyNote"></p>
         </div>
     </div>

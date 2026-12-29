@@ -8,6 +8,7 @@ require_once '../lib/applyFrame.php';
 require_once '../lib/applyText.php';
 require_once '../lib/log.php';
 require_once '../lib/security.php';
+studioSetSecurityHeaders();
 require_once '../lib/printer.php';
 require_once '../lib/studio_layouts.php';
 require_once '../lib/studio_db.php';

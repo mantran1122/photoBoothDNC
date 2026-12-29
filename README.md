@@ -1,5 +1,37 @@
 
-# Photobooth v4
+# Photobooth VN — Korean Minimalist Edition (`photoBoothDNC`)
+
+Phiên bản tùy chỉnh giao diện cảm ứng tối giản phong cách Hàn Quốc (100% tiếng Việt, chạy offline), kế thừa từ **[PhotoboothProject/photobooth](https://github.com/PhotoboothProject/photobooth) v4.5.1** (MIT License).
+
+> **Bản hiện tại**: `v4.5.1-vn.2` (cập nhật 2026-12-29) — Xem chi tiết thay đổi tại [`docs/CHANGELOG_VN.md`](docs/CHANGELOG_VN.md).
+
+## Chạy nhanh trên Windows 10/11
+
+1. Clone repository (kèm submodules để lấy `phpqrcode`, `PhotoSwipe`, `PHPMailer`, `Seriously.js`):
+   ```bash
+   git clone --recurse-submodules https://github.com/mantran1122/photoBoothDNC.git
+   cd photoBoothDNC
+   ```
+2. Chạy script cài đặt tự động (cài PHP 8.3 nếu chưa có, cấu hình `php.ini`, tạo thư mục dữ liệu, copy `config/sample.my.config.inc.php` → `config/my.config.inc.php`):
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts\install-windows.ps1
+   ```
+3. Khởi động máy chủ & mở Kiosk:
+   - Máy chủ: `scripts\start-photobooth.bat` (mặc định `http://localhost:8080`)
+   - Kiosk toàn màn hình: `scripts\start-kiosk.bat`
+   - Trang quản trị: `http://localhost:8080/admin/studio.php` (nhớ đặt mật khẩu quản trị trong **Bảo mật & Tài khoản** hoặc `config/my.config.inc.php`).
+
+## Tài liệu tiếng Việt
+
+- [`docs/CHANGELOG_VN.md`](docs/CHANGELOG_VN.md) — Nhật ký nâng cấp & danh sách việc cần làm tiếp
+- [`docs/HUONG_DAN_SU_DUNG_VI.md`](docs/HUONG_DAN_SU_DUNG_VI.md) — Hướng dẫn sử dụng
+- [`docs/HUONG_DAN_CAMERA_MAY_IN_VI.md`](docs/HUONG_DAN_CAMERA_MAY_IN_VI.md) — Cấu hình camera & máy in Windows
+- [`docs/BAO_CAO_KIEM_THU_VI.md`](docs/BAO_CAO_KIEM_THU_VI.md) — Báo cáo kiểm thử
+- [`docs/KIEN_TRUC_VA_BAN_QUYEN_VI.md`](docs/KIEN_TRUC_VA_BAN_QUYEN_VI.md) — Kiến trúc tùy chỉnh & bản quyền MIT
+
+---
+
+# Photobooth v4 (Upstream README)
 
 ![](resources/img/logo/banner.png)
 

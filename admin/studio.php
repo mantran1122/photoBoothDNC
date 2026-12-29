@@ -5,10 +5,11 @@ require_once '../lib/security.php';
 require_once '../lib/studio_db.php';
 
 studioRequireAdminAuth($config, false);
+studioSetSecurityHeaders();
 
 $brandName = htmlspecialchars($config['ui']['branding'] ?? 'SeoulSnap Studio', ENT_QUOTES, 'UTF-8');
 $accent = htmlspecialchars($config['studio']['accent_color'] ?? '#E86B85', ENT_QUOTES, 'UTF-8');
-$ver = urlencode($config['photobooth']['version'] ?? '4.5.1');
+$ver = urlencode(($config['photobooth']['version'] ?? '4.5.1') . '-vn2');
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -67,6 +68,9 @@ $ver = urlencode($config['photobooth']['version'] ?? '4.5.1');
 
         <!-- TAB 1: DASHBOARD -->
         <section class="adm-tab active" id="tab-dashboard">
+            <div class="adm-health-strip" id="healthStrip">
+                <span class="adm-health-pill"><i class="fa fa-server"></i> Đang kiểm tra hệ thống...</span>
+            </div>
             <div class="adm-kpi-grid">
                 <div class="adm-kpi">
                     <div class="adm-kpi-label">Lượt chụp hôm nay</div>
@@ -279,7 +283,19 @@ $ver = urlencode($config['photobooth']['version'] ?? '4.5.1');
             </div>
 
             <div class="adm-card adm-mt">
-                <h3>Bộ khung hiện có (<span id="framesCount">0</span>)</h3>
+                <div class="adm-gallery-head">
+                    <h3>Bộ khung hiện có (<span id="framesCount">0</span>)</h3>
+                    <div class="adm-frame-filters" id="adminFrameFilters">
+                        <button type="button" class="adm-filter-pill active" data-fg="all_items">Tất cả</button>
+                        <button type="button" class="adm-filter-pill" data-fg="strip-4">Strip 4</button>
+                        <button type="button" class="adm-filter-pill" data-fg="strip-3">Strip 3</button>
+                        <button type="button" class="adm-filter-pill" data-fg="strip-2">Strip 2</button>
+                        <button type="button" class="adm-filter-pill" data-fg="4x6-4">4×6 (4)</button>
+                        <button type="button" class="adm-filter-pill" data-fg="4x6-6">4×6 (6)</button>
+                        <button type="button" class="adm-filter-pill" data-fg="4x6-3">4×6 (3)</button>
+                        <button type="button" class="adm-filter-pill" data-fg="4x6-2">4×6 (2)</button>
+                    </div>
+                </div>
                 <div class="adm-frames-grid" id="adminFramesGrid"></div>
             </div>
         </section>

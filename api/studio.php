@@ -16,6 +16,7 @@ require_once '../lib/printer.php';
 if (session_status() !== PHP_SESSION_ACTIVE) {
     @session_start();
 }
+studioSetSecurityHeaders();
 
 $action = (string)($_REQUEST['action'] ?? '');
 
@@ -40,6 +41,7 @@ function studioSaveMyConfig(array $overrides, string $myConfigFile, array $defau
 switch ($action) {
     /* ============ PUBLIC KIOSK ENDPOINTS ============ */
     case 'bootstrap':
+        studioMaybeAutoPurge($config, 'studioPurgeExpired');
         $allLayouts = studioGetLayouts();
         $enabledCodes = $config['studio']['enabled_layouts'] ?? array_keys($allLayouts);
         $layouts = [];
@@ -60,8 +62,21 @@ switch ($action) {
         }
         $frames = studioListFrames($config, null, true);
 
+        $demoFolder = __DIR__ . '/../resources/img/demo/';
+        $demoImages = [];
+        if (is_dir($demoFolder)) {
+            $found = array_values(array_filter(scandir($demoFolder) ?: [], function ($f) {
+                return (bool)preg_match('/\.(jpe?g|png)$/i', $f);
+            }));
+            sort($found);
+            foreach ($found as $df) {
+                $demoImages[] = 'resources/img/demo/' . rawurlencode($df);
+            }
+        }
+
         studioSafeJson([
             'ok' => true,
+            'version' => '4.5.1-vn.2',
             'branding' => [
                 'name' => $config['ui']['branding'] ?? 'SeoulSnap Studio',
                 'subtitle' => $config['studio']['brand_subtitle'] ?? 'Tự động chụp · In lấy liền',
@@ -103,6 +118,7 @@ switch ($action) {
             'layouts' => $layouts,
             'frames' => $frames,
             'filters' => $filters,
+            'demo_images' => $demoImages,
             'lan_ip' => studioGetLanIp(),
             'is_admin' => studioIsAdminAuthenticated($config),
         ]);
@@ -111,7 +127,7 @@ switch ($action) {
     case 'upload_shot':
         $sessionId = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($_POST['session_id'] ?? ''));
         $shotIndex = (int)($_POST['shot_index'] ?? -1);
-        if ($sessionId === '' || $shotIndex < 0 || $shotIndex > 10) {
+        if ($sessionId === '' || strlen($sessionId) > 64 || $shotIndex < 0 || $shotIndex > 10) {
             studioSafeJson(['ok' => false, 'error' => 'Tham số phiên chụp không hợp lệ.'], 400);
         }
 
@@ -121,8 +137,9 @@ switch ($action) {
         if (!empty($_POST['demo_mode']) && $_POST['demo_mode'] === '1') {
             $demoFolder = __DIR__ . '/../resources/img/demo/';
             $demoFiles = array_values(array_filter(scandir($demoFolder) ?: [], function ($f) {
-                return preg_match('/\.(jpe?g|png)$/i', $f);
+                return (bool)preg_match('/\.(jpe?g|png)$/i', $f);
             }));
+            sort($demoFiles);
             if (empty($demoFiles)) {
                 studioSafeJson(['ok' => false, 'error' => 'Không tìm thấy ảnh mẫu demo.'], 500);
             }
@@ -133,8 +150,12 @@ switch ($action) {
                 studioSafeJson(['ok' => false, 'error' => 'Dữ liệu ảnh chụp không hợp lệ.'], 400);
             }
             $raw = base64_decode(preg_replace('/^data:image\/\w+;base64,/', '', $imgData), true);
-            if ($raw === false || strlen($raw) < 1000) {
-                studioSafeJson(['ok' => false, 'error' => 'Không thể giải mã ảnh chụp.'], 400);
+            if ($raw === false || strlen($raw) < 1000 || strlen($raw) > 12582912) {
+                studioSafeJson(['ok' => false, 'error' => 'Kích thước hoặc dữ liệu ảnh chụp không hợp lệ.'], 400);
+            }
+            $info = @getimagesizefromstring($raw);
+            if ($info === false || !in_array($info['mime'] ?? '', ['image/jpeg', 'image/png'], true)) {
+                studioSafeJson(['ok' => false, 'error' => 'Nội dung tệp không phải hình ảnh hợp lệ.'], 400);
             }
             file_put_contents($destPath, $raw);
         }
@@ -145,6 +166,12 @@ switch ($action) {
             'shot_index' => $shotIndex,
             'tmp_file' => basename($destPath),
         ]);
+        break;
+
+    case 'cleanup_session':
+        $sessionId = (string)($_POST['session_id'] ?? '');
+        $removed = studioCleanupSessionTmp($config, $sessionId);
+        studioSafeJson(['ok' => true, 'removed' => $removed]);
         break;
 
     case 'compose':
@@ -289,7 +316,25 @@ switch ($action) {
     /* ============ ADMIN-PROTECTED ENDPOINTS ============ */
     case 'admin_stats':
         studioRequireAdminAuth($config, true);
-        studioSafeJson(['ok' => true, 'stats' => studioGetStats($config)]);
+        studioMaybeAutoPurge($config, 'studioPurgeExpired');
+        $lastPurgeFile = ($config['foldersAbs']['data'] ?? '') . DIRECTORY_SEPARATOR . '.last_purge';
+        $lastPurge = is_file($lastPurgeFile) ? date('d/m/Y H:i', (int)filemtime($lastPurgeFile)) : 'Chưa chạy';
+        $printerName = trim((string)($config['studio']['printer_name'] ?? ''));
+        $printerHealth = $printerName !== '' ? studioGetPrinterStatus($printerName) : ['status_vi' => 'Chưa chọn', 'ready' => false];
+        $health = [
+            'php_version' => PHP_VERSION,
+            'gd_ok' => extension_loaded('gd') && function_exists('imagettftext'),
+            'sqlite_ok' => extension_loaded('pdo_sqlite'),
+            'lan_ip' => studioGetLanIp(),
+            'last_purge' => $lastPurge,
+            'retention_hours' => (int)($config['studio']['retention_hours'] ?? 72),
+            'printer_name' => $printerName,
+            'printer_dry_run' => !empty($config['studio']['printer_dry_run']),
+            'printer_status_vi' => $printerHealth['status_vi'] ?? 'Không rõ',
+            'printer_ready' => !empty($printerHealth['ready']),
+            'demo_mode' => !empty($config['dev']['demo_images']),
+        ];
+        studioSafeJson(['ok' => true, 'stats' => studioGetStats($config), 'health' => $health]);
         break;
 
     case 'admin_printers':

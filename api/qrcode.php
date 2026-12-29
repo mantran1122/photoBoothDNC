@@ -2,6 +2,7 @@
 require_once '../lib/config.php';
 require_once '../lib/helper.php';
 require_once '../lib/security.php';
+studioSetSecurityHeaders();
 
 $rawFilename = isset($_GET['filename']) ? (string)$_GET['filename'] : '';
 $filename = studioSanitizeFilename($rawFilename, ['jpg', 'jpeg', 'png']);

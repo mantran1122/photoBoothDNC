@@ -225,14 +225,12 @@ function studioSyncFramesFromDisk(array $config): void {
         $stmt = $pdo->prepare('INSERT OR IGNORE INTO frames (filename, label, layout_group, enabled, sort_order, created_at) VALUES (?, ?, ?, 1, 10, ?)');
         $stmt->execute([$name, $label, $group, date('Y-m-d H:i:s')]);
     }
-    // Remove DB rows for files deleted from disk
-    if (!empty($diskNames)) {
-        $existing = $pdo->query('SELECT filename FROM frames')->fetchAll(PDO::FETCH_COLUMN);
-        foreach ($existing as $ex) {
-            if (!in_array($ex, $diskNames, true)) {
-                $del = $pdo->prepare('DELETE FROM frames WHERE filename = ?');
-                $del->execute([$ex]);
-            }
+    // Remove DB rows for files deleted from disk (including when folder is emptied)
+    $existing = $pdo->query('SELECT filename FROM frames')->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($existing as $ex) {
+        if (!in_array($ex, $diskNames, true)) {
+            $del = $pdo->prepare('DELETE FROM frames WHERE filename = ?');
+            $del->execute([$ex]);
         }
     }
 }
@@ -367,17 +365,24 @@ function studioGetStats(array $config): array {
     $weekAgo = date('Y-m-d 00:00:00', strtotime('-6 days'));
     $monthStart = date('Y-m-01 00:00:00');
 
-    $totals = $pdo->query("
+    $totalsStmt = $pdo->prepare("
         SELECT
             COUNT(*) as total_sessions,
-            SUM(CASE WHEN substr(created_at,1,10) = '{$today}' THEN 1 ELSE 0 END) as today_sessions,
-            SUM(CASE WHEN created_at >= '{$weekAgo}' THEN 1 ELSE 0 END) as week_sessions,
-            SUM(CASE WHEN created_at >= '{$monthStart}' THEN 1 ELSE 0 END) as month_sessions,
+            SUM(CASE WHEN substr(created_at,1,10) = :today THEN 1 ELSE 0 END) as today_sessions,
+            SUM(CASE WHEN created_at >= :week_ago THEN 1 ELSE 0 END) as week_sessions,
+            SUM(CASE WHEN created_at >= :month_start THEN 1 ELSE 0 END) as month_sessions,
             COALESCE(SUM(print_count), 0) as total_prints,
             COALESCE(SUM(total_price), 0) as total_revenue,
-            COALESCE(SUM(CASE WHEN substr(created_at,1,10) = '{$today}' THEN total_price ELSE 0 END), 0) as today_revenue
+            COALESCE(SUM(CASE WHEN substr(created_at,1,10) = :today_rev THEN total_price ELSE 0 END), 0) as today_revenue
         FROM sessions
-    ")->fetch();
+    ");
+    $totalsStmt->execute([
+        ':today' => $today,
+        ':today_rev' => $today,
+        ':week_ago' => $weekAgo,
+        ':month_start' => $monthStart,
+    ]);
+    $totals = $totalsStmt->fetch();
 
     $byLayout = $pdo->query("
         SELECT layout_code, COUNT(*) as cnt, COALESCE(SUM(total_price), 0) as revenue
@@ -386,13 +391,15 @@ function studioGetStats(array $config): array {
         ORDER BY cnt DESC
     ")->fetchAll();
 
-    $dailyRows = $pdo->query("
+    $dailyStmt = $pdo->prepare("
         SELECT substr(created_at,1,10) as day, COUNT(*) as cnt, COALESCE(SUM(total_price),0) as revenue
         FROM sessions
-        WHERE created_at >= '{$weekAgo}'
+        WHERE created_at >= :week_ago
         GROUP BY substr(created_at,1,10)
         ORDER BY day ASC
-    ")->fetchAll();
+    ");
+    $dailyStmt->execute([':week_ago' => $weekAgo]);
+    $dailyRows = $dailyStmt->fetchAll();
 
     $dailyMap = [];
     foreach ($dailyRows as $r) {
